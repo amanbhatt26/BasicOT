@@ -14,23 +14,31 @@ crec = 0
 
 
 async def do(op):
-    global crec
-    cbuf.append(op)
-    crec1 = crec
-    crec = 0
-    apply(clist, op)
-    await sio.emit('op', {'c':id, 'ack':crec1, 'op':op.to_json()})
+    await sio.emit('op', op)
     
 async def read_user_input():
+    global crec
     loop = asyncio.get_event_loop()
     while True:
         text = await loop.run_in_executor(None, input)
         if text:
             op = text.split(",")
             if op[0]=='ins':
-                await queue.put({'type':'op', 'op': Op(op[0], int(op[1]), op[2], id)})
+                operation = Op(op[0], int(op[1]), op[2], id)
+                cbuf.append(operation)
+                crec1 = crec
+                crec = 0
+                apply(clist, operation)
+                await queue.put({'type':'op', 'op': {'c':id, 'ack':crec1, 'op':operation.to_json()}})
             elif op[0] == 'del':
-                await queue.put({'type':'op', 'op': Op(op[0], int(op[1]))})
+                if int(op[1]) < 0 or int(op[1]) > len(clist)-1:
+                    continue
+                operation = Op(op[0], int(op[1]))
+                cbuf.append(operation)
+                crec1 = crec
+                crec = 0
+                apply(clist, operation)
+                await queue.put({'type':'op', 'op': {'c':id, 'ack':crec1, 'op':operation.to_json()}})
 
 async def event_loop():
     while True:
