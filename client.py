@@ -20,7 +20,10 @@ async def read_user_input():
     global crec
     loop = asyncio.get_event_loop()
     while True:
-        text = await loop.run_in_executor(None, input)
+        try:
+            text = await loop.run_in_executor(None, input)
+        except:
+            break
         if text:
             op = text.split(",")
             if op[0]=='ins':
@@ -75,11 +78,25 @@ async def disconnect():
     print(f'client {id} disconnected from server')
 
 async def main():
-    await sio.connect('http://localhost:8080')
-    async with asyncio.TaskGroup() as tg:
-        tg.create_task(read_user_input())
-        tg.create_task(event_loop())
-    
+    try:
+        await sio.connect('http://localhost:8080')
+        async with asyncio.TaskGroup() as tg:
+            tg.create_task(read_user_input())
+            tg.create_task(event_loop())
+    except asyncio.CancelledError:
+        pass
+    finally:
+        await cleanup()
+
+
+async def cleanup():
+    with open(f'client{id}.test.state','w') as f:
+        f.write(str(clist))
+        f.flush()
+
 
 if __name__ == '__main__':
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        pass
