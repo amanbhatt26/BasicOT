@@ -11,7 +11,7 @@ cbuf = []
 clist = []
 crec = 0
 
-
+# TODO: Update behaviour to work with SharedTree Objects 
 
 async def do(op):
     await sio.emit('op', op)

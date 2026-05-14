@@ -14,6 +14,8 @@ srec = {}
 
 queue = asyncio.Queue()
 
+
+# TODO: Update Behaviour to work with SharedTree
 @sio.event
 async def connect(sid, environ):
     print("connect ", sid)
