@@ -1,7 +1,7 @@
 from aiohttp import web
 import asyncio
 import socketio
-from common import apply, Op, x_form_shift
+from common import Op, x_form_shift,SharedTree
 import copy
 
 sio = socketio.AsyncServer(cors_allowed_origins='*')
@@ -9,7 +9,7 @@ app = web.Application()
 sio.attach(app)
 
 sbuf = {}
-slist = []
+slist = SharedTree('root',[])
 srec = {}
 
 queue = asyncio.Queue()
@@ -17,11 +17,11 @@ queue = asyncio.Queue()
 
 # TODO: Update Behaviour to work with SharedTree
 @sio.event
-async def connect(sid, environ):
+async def connect(sid,environ):
     print("connect ", sid)
     sbuf[sid] = []
     srec[sid] = 0
-    await sio.emit('init',{'list':slist})
+    await sio.emit('init',{'tree':slist.to_json()},to=sid)
 
 @sio.event
 async def op(sid, data):
@@ -37,14 +37,15 @@ async def op(sid, data):
             sbuf[key].append(x_op)
             srec[key] = 0
    
-    apply(slist, x_op)
+    # apply(slist, x_op)
+    slist.apply(x_op)
     
 
     for key in sbuf.keys():
         if key != sid:
             await sio.emit('sop', {'op':x_op.to_json(), 'ack': srec1[key]}, to=key)
     
-    print(slist)
+    print(slist.to_json())
     
         
 

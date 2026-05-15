@@ -1,14 +1,15 @@
 import asyncio
 import socketio
 import sys
-from common import apply, Op, x_form_shift
+import json
+from common import Op, x_form_shift, SharedTree
 
 sio = socketio.AsyncClient()
 queue = asyncio.Queue()
 
 id = sys.argv[1]
 cbuf = []
-clist = []
+clist = SharedTree('root',[])
 crec = 0
 
 # TODO: Update behaviour to work with SharedTree Objects 
@@ -25,22 +26,29 @@ async def read_user_input():
         except:
             break
         if text:
-            op = text.split(",")
+            op = text.split('|')
             if op[0]=='ins':
-                operation = Op(op[0], int(op[1]), op[2], id)
+                pos = list(map(lambda  x: int(x), op[1].split(',')))
+                tree = SharedTree.from_json(json.loads(op[2]))
+                operation = Op('ins', pos , tree, id)
                 cbuf.append(operation)
                 crec1 = crec
                 crec = 0
-                apply(clist, operation)
+                # apply(clist, operation)
+                if not clist.is_valid(operation):
+                    continue
+                clist.apply(operation)
                 await queue.put({'type':'op', 'op': {'c':id, 'ack':crec1, 'op':operation.to_json()}})
             elif op[0] == 'del':
-                if int(op[1]) < 0 or int(op[1]) > len(clist)-1:
-                    continue
-                operation = Op(op[0], int(op[1]))
+                pos = list(map(lambda  x: int(x), op[1].split(',')))
+                operation = Op(op[0], pos)
                 cbuf.append(operation)
                 crec1 = crec
                 crec = 0
-                apply(clist, operation)
+                # apply(clist, operation)
+                if not clist.is_valid(operation):
+                    continue
+                clist.apply(operation)
                 await queue.put({'type':'op', 'op': {'c':id, 'ack':crec1, 'op':operation.to_json()}})
 
 async def event_loop():
@@ -50,7 +58,7 @@ async def event_loop():
             await do(event['op'])
         elif event['type'] == 'sop':
             await recv(event['data'])
-        print(clist)
+        print(clist.to_json())
 
 async def recv(data):
     global cbuf
@@ -58,7 +66,8 @@ async def recv(data):
     x_op, x_ops = x_form_shift(Op.from_json(data['op']), cbuf, data['ack'])
     cbuf = x_ops
     crec += 1
-    apply(clist, x_op)
+    # apply(clist, x_op)
+    clist.apply(x_op)
 
 @sio.event
 async def connect():
@@ -67,7 +76,7 @@ async def connect():
 @sio.event
 async def init(data):
     global clist
-    clist = data['list']
+    clist = SharedTree.from_json(data['tree'])
     
 @sio.event
 async def sop(data):

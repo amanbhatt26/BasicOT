@@ -17,6 +17,22 @@ class SharedTree:
             elif op.type == 'del':
                 node = self.find_node(op.pos)
                 node.children.pop(op.pos[-1])
+
+    def is_valid(self, op):
+        node = self.find_node(op.pos)
+        if node is None:
+            return False
+        
+        if op.pos[-1] <0 :
+            return False
+        if op.type == 'ins':
+            return True
+        
+        if op.type == 'del':
+            if op.pos[-1] >= len(node.children):
+                return False
+        
+        return True
     
     def find_node(self, pos):
         if len(pos) < 1:
@@ -28,21 +44,46 @@ class SharedTree:
             iter = iter.children[pos[i]]
         return iter
     
+    def to_json(self):
+        childrenjson = []
+        for i in range(len(self.children)):
+            childrenjson.append(self.children[i].to_json())
+        
+        return { self.val: childrenjson }
+    
+    def from_json(data):
+        if data is None:
+            return None
+        if len(list(data.keys()))==0:
+            return None
+        
+        key  = list(data.keys())[0]
+        children = data[key]
+        childtrees = []
+        for child in children:
+            childtrees.append(SharedTree.from_json(child))
+
+        return SharedTree(key, childtrees)
+    
 class Op:
     def __init__(self, type, pos, tree = None, pr = 0):
         self.pos = pos
         self.type = type
         self.tree = tree
         self.pr = pr
-    # TODO: Implement below functions
-    # def __repr__(self):
-    #     return f"Op(type={self.type!r}, pos={self.pos!r}, char={self.char!r}, pr={self.pr!r})"
     
-    # def to_json(self):
-    #     return {'type':self.type, 'pos': self.pos, 'char':self.char, 'pr':self.pr}
+    def __repr__(self):
+        return f"Op(type={self.type!r}, pos={self.pos!r}, tree={self.tree!r}, pr={self.pr!r})"
+    
+    def to_json(self):
+        tree_json = {}
+        if self.tree is not None:
+            tree_json = self.tree.to_json()
+            
+        return {'type':self.type, 'pos': self.pos, 'tree':tree_json, 'pr':self.pr}
 
-    # def from_json(data):
-    #     return Op(data['type'], data['pos'], data['char'], data['pr'])
+    def from_json(data):
+        return Op(data['type'], data['pos'], SharedTree.from_json(data['tree']), data['pr'])
 
 def x_form_shift(op, buf, shift):
     return x_form(op, buf[shift:])
@@ -153,24 +194,79 @@ def otii(a,b):
     # else:
     #     return Op(a.type, a.pos+1, a.char, a.pr)
 
-
-# TODO: Implement Below Functions 
 def otid(a,b):
-    if a.pos <= b.pos:
+    tp = transformation_point(a.pos,b.pos)
+
+    if effect_independent(a,b,tp):
         return a
+    
+    if a.pos[tp] > b.pos[tp]:
+        a.pos[tp] -= 1
+        return a
+    
+    if a.pos < b.pos:
+        return a
+    
     else:
-        return Op(a.type, a.pos-1, a.char,a.pr)
+        if len(a.pos) > len(b.pos):
+            return Op('nop',[])
+        else:
+            return a
+    # if a.pos <= b.pos:
+    #     return a
+    # else:
+    #     return Op(a.type, a.pos-1, a.char,a.pr)
 
 def otdi(a,b):
+    tp = transformation_point(a.pos,b.pos)
+
+    if effect_independent(a,b,tp):
+        return a
+    
+    if a.pos[tp] > b.pos[tp]:
+        a.pos[tp] += 1
+        return a
+    
     if a.pos < b.pos:
         return a
+    
     else:
-        return Op(a.type, a.pos+1, a.char, a.pr)
+        if len(a.pos) < len(b.pos):
+            return a
+        else:
+            a.pos[tp] += 1
+            return a
+    # if a.pos < b.pos:
+    #     return a
+    # else:
+    #     return Op(a.type, a.pos+1, a.char, a.pr)
 
 def otdd(a,b):
+
+    tp = transformation_point(a.pos,b.pos)
+
+    if effect_independent(a,b,tp):
+        return a
+    
+    if a.pos[tp] > b.pos[tp]:
+        a.pos[tp] -= 1
+        return a
+    
     if a.pos < b.pos:
         return a
-    elif a.pos == b.pos:
-        return Op('nop',0)
+    
     else:
-        return Op(a.type, a.pos-1, a.char, a.pr)
+        if len(a.pos) > len(b.pos):
+            return Op('nop',[])
+        
+        elif len(a.pos) < len(b.pos):
+            return a
+        else:
+            return Op('nop',[])
+        
+
+         
+    # elif a.pos == b.pos:
+    #     return Op('nop',0)
+    # else:
+    #     return Op(a.type, a.pos-1, a.char, a.pr)
