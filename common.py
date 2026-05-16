@@ -1,9 +1,3 @@
-def apply(list,op):
-    if op.type == 'ins':
-        list.insert(op.pos, op.char)
-    elif op.type == 'del':
-        list.pop(op.pos)
-
 class SharedTree:
     def __init__(self, val, children):
         self.val = val
@@ -17,6 +11,9 @@ class SharedTree:
             elif op.type == 'del':
                 node = self.find_node(op.pos)
                 node.children.pop(op.pos[-1])
+            elif op.type == 'up':
+                node = self.find_node(op.pos)
+                node.children[op.pos[-1]].val = op.value
 
     def is_valid(self, op):
         node = self.find_node(op.pos)
@@ -66,10 +63,11 @@ class SharedTree:
         return SharedTree(key, childtrees)
     
 class Op:
-    def __init__(self, type, pos, tree = None, pr = 0):
+    def __init__(self, type, pos, tree = None, pr = 0, value = ''):
         self.pos = pos
         self.type = type
         self.tree = tree
+        self.value = value
         self.pr = pr
     
     def __repr__(self):
@@ -80,10 +78,10 @@ class Op:
         if self.tree is not None:
             tree_json = self.tree.to_json()
             
-        return {'type':self.type, 'pos': self.pos, 'tree':tree_json, 'pr':self.pr}
+        return {'type':self.type, 'pos': self.pos, 'tree':tree_json, 'value':self.value, 'pr':self.pr}
 
     def from_json(data):
-        return Op(data['type'], data['pos'], SharedTree.from_json(data['tree']), data['pr'])
+        return Op(data['type'], data['pos'], SharedTree.from_json(data['tree']), data['pr'], data['value'])
 
 def x_form_shift(op, buf, shift):
     return x_form(op, buf[shift:])
@@ -120,10 +118,18 @@ def operation_transform(a, b):
         return otdi(a,b)
     elif a.type == 'del' and b.type == 'del':
         return otdd(a,b)
+    elif a.type == 'ins' and b.type == 'up':
+        return otiu(a,b)
+    elif a.type == 'up' and b.type == 'ins':
+        return otui(a,b)
+    elif a.type == 'del' and b.type == 'up':
+        return otdu(a,b)
+    elif a.type == 'up' and b.type == 'del':
+        return otud(a,b)
     
 def transformation_point(a,b):
-    la = a.pos
-    lb = b.pos
+    la = a
+    lb = b
 
     i = 0
     j = 0
@@ -153,6 +159,15 @@ def effect_independent(a,b, tp):
         return True
     
     return False
+
+def otiu(a,b):
+    return a
+def otui(a,b):
+    return a
+def otdu(a,b):
+    return a
+def otud(a,b):
+    return a
 
 def otii(a,b):
 
@@ -204,7 +219,7 @@ def otid(a,b):
         a.pos[tp] -= 1
         return a
     
-    if a.pos < b.pos:
+    if a.pos[tp] < b.pos[tp]:
         return a
     
     else:
